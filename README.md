@@ -1,6 +1,6 @@
 # Nabeeh Watch | سوار نبيه
 
-Firmware for the Nabeeh bracelet, a wearable for deaf and hard-of-hearing users. The bracelet captures the sounds around the user and streams them to the [Nabeeh app](https://github.com/raghadzworld/nabeeh_app), which classifies them. When an important sound is detected, the bracelet vibrates and shows the alert as Arabic text with an icon, or as a sign language image.
+Firmware for the Nabeeh bracelet, a wearable for deaf and hard-of-hearing users. The bracelet captures the sounds around the user and streams them to the [Nabeeh app](https://github.com/raghadzworld/2026-GP2-1), which classifies them. When an important sound is detected, the bracelet vibrates and shows the alert as Arabic text with an icon, or as a sign language image.
 
 The firmware runs on the LILYGO T-Watch S3 Plus and is built with PlatformIO, the Arduino framework for ESP32, and LVGL.
 
