@@ -136,14 +136,15 @@ struct AlertCategory {
     const void *icon;
     const lv_image_dsc_t *sign_gif;
     const char *label;
+    uint8_t sign_loops; // كم مرة يتكرر فيديو الإشارة قبل الرجوع للرئيسية
 };
 
 static const AlertCategory alert_categories[] = {
-    {&emoji_bell,   &sign_doorbell, "جرس الباب"},
-    {&emoji_knock,  &sign_knock,    "طرق على الباب"},
-    {&emoji_baby,   &sign_baby,     "بكاء أطفال"},
-    {&emoji_fire,   &sign_fire,     "إنذار حريق"},
-    {&emoji_mosque, &sign_adhan,    "الأذان"},
+    {&emoji_bell,   &sign_doorbell, "جرس الباب", 3},
+    {&emoji_knock,  &sign_knock,    "طرق على الباب", 3},
+    {&emoji_baby,   &sign_baby,     "بكاء أطفال", 3},
+    {&emoji_fire,   &sign_fire,     "إنذار حريق", 3},
+    {&emoji_mosque, &sign_adhan,    "الأذان", 4},
     // لا يوجد أيقونة أو فيديو لغة إشارة مخصص للتذكيرات بعد — نعيد استخدام
     // أيقونة الجرس (أقرب شكل بصري لتنبيه/منبّه من الأيقونات الجاهزة) و
     // sign_gif=nullptr، مع تعديل show_sign_result أدناه ليتجاهل وضع لغة
@@ -1297,9 +1298,31 @@ static void build_alert_screen()
     lv_anim_set_path_cb(&alert_pulse_anim, lv_anim_path_ease_out);
 }
 
+// مقاس فيديو الإشارة (نفس مقاس الـGIF في src/images/sign_*.c)
+#define SIGN_VIDEO_SIZE 152
+
 static lv_obj_t *sign_screen = NULL;
 static lv_obj_t *sign_gif_widget;
 static lv_obj_t *sign_category_lbl;
+
+// الـGIF يوقف لما تختفي شاشة الإشارة ويكمل لما ترجع، عشان ما يشتغل بالخلفية ويستهلك البطارية
+static void sign_screen_visibility_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_SCREEN_UNLOADED) {
+        lv_gif_pause(sign_gif_widget);
+    } else {
+        lv_gif_resume(sign_gif_widget);
+    }
+}
+
+// LV_EVENT_READY يوصل بنهاية كل تكرار؛ عداد التكرارات يساوي ١ بنهاية آخر واحد،
+// فنرجع للرئيسية بعد ما تكتمل الإشارة بدل ما تنقطع بنصها
+static void sign_gif_ready_cb(lv_event_t *e)
+{
+    if (lv_screen_active() != sign_screen) return;
+    if (lv_gif_get_loop_count(sign_gif_widget) != 1) return;
+    dismiss_alert_cb(e);
+}
 
 static void build_sign_screen()
 {
@@ -1307,6 +1330,8 @@ static void build_sign_screen()
     // ثابتة: النص اللي تحت يطلع شوي برا حدود المحتوى، فبدون هذا تصير الشاشة قابلة
     // للتمرير ويبان شريط تمرير رمادي (وأي لمسة تحرّكها).
     lv_obj_remove_flag(sign_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(sign_screen, sign_screen_visibility_cb, LV_EVENT_SCREEN_LOAD_START, NULL);
+    lv_obj_add_event_cb(sign_screen, sign_screen_visibility_cb, LV_EVENT_SCREEN_UNLOADED, NULL);
 
     // نفس زر الإغلاق اللي بشاشة التنبيه العادية — الشاشتين تظهران لنفس
     // السبب، فلازم تنصرفان بنفس الطريقة.
@@ -1325,19 +1350,27 @@ static void build_sign_screen()
     lv_obj_set_style_text_color(close_icon, COLOR_TEXT, 0);
     lv_obj_center(close_icon);
 
+    // نفس تصميم شاشة التنبيه العادية: دائرة بيضاء شفافة في النص، والفيديو دائري داخلها
+    lv_obj_t *halo = lv_obj_create(sign_screen);
+    lv_obj_remove_style_all(halo);
+    lv_obj_remove_flag(halo, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(halo, SIGN_VIDEO_SIZE + 12, SIGN_VIDEO_SIZE + 12);
+    lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(halo, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(halo, LV_OPA_20, 0);
+    lv_obj_center(halo);
+
     lv_obj_t *frame = lv_obj_create(sign_screen);
+    lv_obj_remove_style_all(frame);
     lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(frame, 170, 170);
-    lv_obj_set_style_radius(frame, 16, 0);
-    lv_obj_set_style_bg_opa(frame, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_color(frame, lv_color_white(), 0);
-    lv_obj_set_style_border_opa(frame, LV_OPA_40, 0);
-    lv_obj_set_style_border_width(frame, 1, 0);
-    lv_obj_set_style_pad_all(frame, 0, 0);
+    lv_obj_remove_flag(frame, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(frame, SIGN_VIDEO_SIZE, SIGN_VIDEO_SIZE);
+    lv_obj_set_style_radius(frame, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(frame, true, 0);
-    lv_obj_align(frame, LV_ALIGN_CENTER, 0, -20);
+    lv_obj_center(frame);
 
     sign_gif_widget = lv_gif_create(frame);
+    lv_obj_add_event_cb(sign_gif_widget, sign_gif_ready_cb, LV_EVENT_READY, NULL);
     lv_gif_set_color_format(sign_gif_widget, LV_COLOR_FORMAT_ARGB8888);
     lv_obj_center(sign_gif_widget);
 
@@ -1346,7 +1379,10 @@ static void build_sign_screen()
     lv_obj_set_style_text_color(sign_category_lbl, COLOR_TEXT, 0);
     lv_obj_set_width(sign_category_lbl, lv_pct(90));
     lv_obj_set_style_text_align(sign_category_lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align_to(sign_category_lbl, frame, LV_ALIGN_OUT_BOTTOM_MID, 0, 12);
+    lv_obj_align(sign_category_lbl, LV_ALIGN_CENTER, 0, 100);
+
+    // الزر فوق كل شي عشان ما يغطيه الفيديو
+    lv_obj_move_foreground(close_btn);
 }
 
 static void show_sign_result(int category_index)
@@ -1356,6 +1392,7 @@ static void show_sign_result(int category_index)
     }
     const AlertCategory &cat = alert_categories[category_index];
     lv_gif_set_src(sign_gif_widget, cat.sign_gif);
+    lv_gif_set_loop_count(sign_gif_widget, cat.sign_loops);
     lv_label_set_text(sign_category_lbl, cat.label);
     lv_screen_load_anim(sign_screen, LV_SCR_LOAD_ANIM_FADE_IN, 200, 0, false);
 }
@@ -1483,6 +1520,8 @@ static lv_timer_t *alert_return_timer = NULL;
 // أما التذكير فالمستخدم ممكن ما يكون شايف الساعة لحظة اهتزازها، ولو راحت
 // الشاشة بعد ٦ ثواني ما بيعرف وش كان التذكير أصلًا. زر الـX يصرفه قبلها.
 #define REMINDER_AUTO_RETURN_MS 60000
+// تنبيه الإشارة يرجع للرئيسية بعد آخر تكرار (sign_gif_ready_cb)؛ هذا حد احتياطي لو ما اشتغل الـGIF
+#define SIGN_ALERT_MAX_MS 15000
 
 // صرف التنبيه يدويًا من زر الـX. نلغي مؤقّت الرجوع التلقائي معه، وإلا ضل
 // شغّالًا وسحب المستخدم للرئيسية فجأة وهو بشاشة ثانية بعد ما صرف التنبيه.
@@ -1534,6 +1573,9 @@ static void show_result_category(const ResultMessage &msg)
                         category_index == low_battery_category_index())
                            ? REMINDER_AUTO_RETURN_MS
                            : ALERT_AUTO_RETURN_MS;
+    if (sign_language_mode && alert_categories[category_index].sign_gif != nullptr) {
+        hold_ms = SIGN_ALERT_MAX_MS;
+    }
     alert_return_timer = lv_timer_create(alert_return_timeout_cb, hold_ms, NULL);
     lv_timer_set_repeat_count(alert_return_timer, 1);
 }

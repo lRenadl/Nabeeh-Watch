@@ -1,6 +1,6 @@
 # Nabeeh Watch | سوار نبيه
 
-Firmware for the Nabeeh bracelet, a wearable for deaf and hard-of-hearing users. The bracelet captures the sounds around the user and streams them to the [Nabeeh app](https://github.com/raghadzworld/2026-GP2-1), which classifies them. When an important sound is detected, the bracelet vibrates and shows the alert as Arabic text with an icon, or as a sign language image.
+Firmware for the Nabeeh bracelet, a wearable for deaf and hard-of-hearing users. The bracelet captures the sounds around the user and streams them to the [Nabeeh app](https://github.com/raghadzworld/2026-GP2-1), which classifies them. When an important sound is detected, the bracelet vibrates and shows the alert as Arabic text with an icon, or as a looping Saudi Sign Language clip.
 
 The firmware runs on the LILYGO T-Watch S3 Plus and is built with PlatformIO, the Arduino framework for ESP32, and LVGL.
 
@@ -41,11 +41,13 @@ The firmware runs on the LILYGO T-Watch S3 Plus and is built with PlatformIO, th
 | `wifi_test/main.cpp` | **The bracelet firmware:** UI screens, Wi-Fi and pairing, audio streaming, alerts, reminders, and battery handling |
 | `src/main.cpp` | Microphone bring-up test (`twatchs3` environment) |
 | `main_ui_backup.cpp` | Earlier version of the UI, kept for reference |
-| `src/images/`, `src/fonts_bitmap/` | Alert icons, sign language images, logo, and Arabic fonts converted for LVGL |
+| `src/images/`, `src/fonts_bitmap/` | Alert icons, sign language GIFs, logo, and Arabic fonts converted for LVGL |
+| `assets/sign_language/` | Sign language GIFs for each alert (doorbell, door knock, baby cry, fire alarm, athan) |
 | `include/` | LVGL configuration and font and image declarations |
 | `boards/`, `variants/` | PlatformIO board definition for the T-Watch S3 |
 | `LilyGoLib/` | LILYGO hardware library (git submodule) |
 | `tools/record_dataset.py` | Records labeled training clips from the bracelet microphone, used to build the bracelet dataset |
+| `tools/sign_videos_to_lvgl.py` | Converts the interpreter's sign language videos into the GIFs and LVGL image files above |
 | `tools/dump_wav.py`, `test-scripts/` | Helper scripts for testing audio and Wi-Fi |
 | `platformio.ini` | Build configuration |
 
